@@ -68,6 +68,7 @@ import android.os.StrictMode;
 import android.os.SystemClock;
 import android.os.Trace;
 import android.os.UserHandle;
+import android.provider.Settings;
 import android.service.chooser.ChooserTarget;
 import android.stats.devicepolicy.DevicePolicyEnums;
 import android.text.TextUtils;
@@ -356,6 +357,7 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
         mActivityModelRepository.initialize(this::createActivityModel);
 
         setTheme(R.style.Theme_DeviceDefault_Chooser);
+        applyOneUiShareTransitionAndBlur();
 
         // Initializer is invoked when this function returns, via Lifecycle.
         mChooserHelper.setInitializer(this::initialize);
@@ -365,6 +367,26 @@ public class ChooserActivity extends Hilt_ChooserActivity implements
         if (interactiveChooser()) {
             mIsLaunchedAsTaskRoot = isTaskRoot();
             mChooserHelper.setOnMinimizeDrawerRequested(this::onMinimizeDrawerRequested);
+        }
+    }
+
+    private void applyOneUiShareTransitionAndBlur() {
+        final ContentResolver cr = getContentResolver();
+        final boolean master = Settings.System.getInt(cr, "xpe_oneui_design_master", 1) == 1;
+        final boolean popups = Settings.System.getInt(cr, "xpe_oneui_design_popups", 1) == 1;
+        if (!master || !popups) {
+            return;
+        }
+        overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, R.anim.xpe_oneui_share_enter, 0);
+        overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, R.anim.xpe_oneui_share_exit);
+        final Window window = getWindow();
+        final WindowManager wm = getSystemService(WindowManager.class);
+        if (window != null && wm != null && wm.isCrossWindowBlurEnabled()) {
+            final float density = getResources().getDisplayMetrics().density;
+            final WindowManager.LayoutParams attrs = window.getAttributes();
+            attrs.flags |= WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
+            attrs.setBlurBehindRadius(Math.round(12f * density));
+            window.setAttributes(attrs);
         }
     }
 
